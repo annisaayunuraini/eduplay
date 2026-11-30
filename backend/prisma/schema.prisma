@@ -1,0 +1,460 @@
+// Prisma Schema for EduPlay - Interactive Learning Platform
+// Supports Multi-School, RBAC, TK Game Center & Sessions
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum RoleType {
+  ROOT
+  SCHOOL_ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum EducationStage {
+  TK
+  SD
+  SMP
+}
+
+enum GameMode {
+  INDIVIDUAL
+  COOPERATIVE
+  TEAM_BATTLE
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MaterialType {
+  DOCUMENT
+  VIDEO
+  AUDIO
+  INTERACTIVE
+  PRESENTATION
+}
+
+enum ActiveStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+// ==========================================
+// 1. AUTH & ROLES
+// ==========================================
+
+model User {
+  id           String        @id @default(uuid())
+  email        String?       @unique
+  username     String?       @unique
+  passwordHash String?       @map("password_hash")
+  fullName     String        @map("full_name")
+  phoneNumber  String?       @map("phone_number")
+  avatarUrl    String?       @map("avatar_url")
+  status       ActiveStatus  @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  deletedAt    DateTime?     @map("deleted_at")
+
+  userRoles        UserRole[]
+  memberships      SchoolMembership[]
+  teacherProfile   Teacher?
+  studentProfile   Student?
+  parentProfile    Parent?
+  createdSessions  GameSession[]     @relation("TeacherSessions")
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          Int        @id @default(autoincrement())
+  name        RoleType   @unique
+  description String?
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  userRoles UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  roleId    Int      @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+// ==========================================
+// 2. SCHOOLS & MULTI-TENANCY
+// ==========================================
+
+model School {
+  id           String         @id @default(uuid())
+  code         String         @unique
+  name         String
+  address      String?        @db.Text
+  phone        String?
+  email        String?
+  stage        EducationStage @default(TK)
+  status       ActiveStatus   @default(ACTIVE)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  deletedAt    DateTime?      @map("deleted_at")
+
+  memberships  SchoolMembership[]
+  classes      Class[]
+  subjects     Subject[]
+  teachers     Teacher[]
+  students     Student[]
+  gameSessions GameSession[]
+
+  @@index([stage])
+  @@index([status])
+  @@map("schools")
+}
+
+model SchoolMembership {
+  id        String       @id @default(uuid())
+  userId    String       @map("user_id")
+  schoolId  String       @map("school_id")
+  roleType  RoleType     @map("role_type")
+  status    ActiveStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, schoolId, roleType])
+  @@index([schoolId])
+  @@index([roleType])
+  @@map("school_memberships")
+}
+
+// ==========================================
+// 3. STAKEHOLDER PROFILES
+// ==========================================
+
+model Teacher {
+  id         String       @id @default(uuid())
+  userId     String       @unique @map("user_id")
+  schoolId   String       @map("school_id")
+  nip        String?
+  specialty  String?
+  status     ActiveStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes  Class[]  @relation("HomeroomTeacher")
+  materials LearningMaterial[]
+
+  @@index([schoolId])
+  @@map("teachers")
+}
+
+model Student {
+  id            String       @id @default(uuid())
+  userId        String?      @unique @map("user_id") // Optional for TK students who do not have accounts
+  schoolId      String       @map("school_id")
+  classId       String?      @map("class_id")
+  nisn          String?
+  studentNumber String?      @map("student_number") // Nomor absen / ID Siswa
+  fullName      String       @map("full_name")
+  nickname      String?
+  gender        String?      @db.VarChar(10)
+  birthDate     DateTime?    @map("birth_date")
+  avatarAsset   String?      @map("avatar_asset")
+  connectionCode String?     @unique @map("connection_code") // Code for parents to link
+  status        ActiveStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  user             User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  school           School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class            Class?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  parentLinks      ParentStudent[]
+  gameParticipants GameParticipant[]
+  gameScores       GameScore[]
+  progressRecords  LearningProgress[]
+
+  @@index([schoolId])
+  @@index([classId])
+  @@index([connectionCode])
+  @@map("students")
+}
+
+model Parent {
+  id         String       @id @default(uuid())
+  userId     String       @unique @map("user_id")
+  occupation String?
+  address    String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  children ParentStudent[]
+
+  @@map("parents")
+}
+
+model ParentStudent {
+  id           String   @id @default(uuid())
+  parentId     String   @map("parent_id")
+  studentId    String   @map("student_id")
+  relationship String   @default("Parent") // Ayah, Ibu, Wali
+  isPrimary    Boolean  @default(true) @map("is_primary")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  parent  Parent  @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([studentId])
+  @@map("parent_students")
+}
+
+// ==========================================
+// 4. ACADEMIC STRUCTURE
+// ==========================================
+
+model Class {
+  id         String       @id @default(uuid())
+  schoolId   String       @map("school_id")
+  teacherId  String?      @map("teacher_id") // Wali kelas
+  name       String
+  level      String // e.g. "TK A", "TK B", "Kelas 1"
+  academicYear String    @map("academic_year")
+  status     ActiveStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  school   School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher  Teacher?      @relation("HomeroomTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  students Student[]
+  sessions GameSession[]
+
+  @@index([schoolId])
+  @@map("classes")
+}
+
+model Subject {
+  id          String         @id @default(uuid())
+  schoolId    String         @map("school_id")
+  code        String
+  name        String
+  description String?        @db.Text
+  stage       EducationStage @default(TK)
+  status      ActiveStatus   @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  school    School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  materials LearningMaterial[]
+  games     Game[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("subjects")
+}
+
+model LearningMaterial {
+  id          String       @id @default(uuid())
+  subjectId   String       @map("subject_id")
+  teacherId   String?      @map("teacher_id")
+  title       String
+  description String?      @db.Text
+  type        MaterialType @default(DOCUMENT)
+  contentUrl  String?      @map("content_url")
+  metadata    Json?
+  status      ActiveStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  subject  Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher  Teacher?           @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  progress LearningProgress[]
+
+  @@index([subjectId])
+  @@map("learning_materials")
+}
+
+// ==========================================
+// 5. GAME CENTER, SESSIONS & MULTIPLAYER
+// ==========================================
+
+model Game {
+  id          String         @id @default(uuid())
+  subjectId   String?        @map("subject_id")
+  slug        String         @unique // e.g. "number-ordering", "picture-word-match"
+  title       String
+  description String?        @db.Text
+  category    String // e.g. "Matematika", "Bahasa Inggris"
+  stage       EducationStage @default(TK)
+  thumbnailUrl String?       @map("thumbnail_url")
+  supportedModes Json        // ["INDIVIDUAL", "COOPERATIVE", "TEAM_BATTLE"]
+  status      ActiveStatus   @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  subject        Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  configurations GameConfiguration[]
+  sessions       GameSession[]
+
+  @@index([stage])
+  @@index([slug])
+  @@map("games")
+}
+
+model GameConfiguration {
+  id             String       @id @default(uuid())
+  gameId         String       @map("game_id")
+  level          Int          @default(1)
+  title          String
+  configData     Json         @map("config_data") // Level settings, items, assets references
+  difficulty     String       @default("EASY") // EASY, MEDIUM, HARD
+  status         ActiveStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, level])
+  @@map("game_configurations")
+}
+
+model GameSession {
+  id         String        @id @default(uuid())
+  schoolId   String        @map("school_id")
+  classId    String?       @map("class_id")
+  gameId     String        @map("game_id")
+  teacherId  String?       @map("teacher_id")
+  mode       GameMode      @default(INDIVIDUAL)
+  status     SessionStatus @default(SCHEDULED)
+  startedAt  DateTime?     @map("started_at")
+  endedAt    DateTime?     @map("ended_at")
+  settings   Json?         // Custom time limit, turn duration, etc.
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class        Class?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  game         Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  teacher      User?             @relation("TeacherSessions", fields: [teacherId], references: [id], onDelete: SetNull)
+  teams        Team[]
+  participants GameParticipant[]
+  scores       GameScore[]
+
+  @@index([schoolId])
+  @@index([gameId])
+  @@index([status])
+  @@map("game_sessions")
+}
+
+model Team {
+  id          String   @id @default(uuid())
+  sessionId   String   @map("session_id")
+  name        String   // "Tim Merah", "Tim Biru"
+  color       String?  // Hex / color token
+  score       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  session      GameSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participants GameParticipant[]
+  scores       GameScore[]
+
+  @@index([sessionId])
+  @@map("teams")
+}
+
+model GameParticipant {
+  id          String   @id @default(uuid())
+  sessionId   String   @map("session_id")
+  studentId   String   @map("student_id")
+  teamId      String?  @map("team_id")
+  turnOrder   Int      @default(1) @map("turn_order")
+  hasPlayed   Boolean  @default(false) @map("has_played")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  team    Team?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  scores  GameScore[]
+
+  @@unique([sessionId, studentId])
+  @@index([sessionId])
+  @@index([studentId])
+  @@map("game_participants")
+}
+
+model GameScore {
+  id            String   @id @default(uuid())
+  sessionId     String   @map("session_id")
+  participantId String?  @map("participant_id")
+  studentId     String?  @map("student_id")
+  teamId        String?  @map("team_id")
+  score         Int      @default(0)
+  accuracy      Float?   // e.g. 95.5% for tracing/writing or matching
+  durationSec   Int?     @map("duration_sec")
+  details       Json?    // Specific breakdown of mistakes/levels
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  session     GameSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participant GameParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  student     Student?         @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  team        Team?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([studentId])
+  @@index([teamId])
+  @@map("game_scores")
+}
+
+// ==========================================
+// 6. PROGRESS & EVALUATION
+// ==========================================
+
+model LearningProgress {
+  id          String   @id @default(uuid())
+  studentId   String   @map("student_id")
+  materialId  String?  @map("material_id")
+  masteryRate Float    @default(0.0) @map("mastery_rate") // 0.0 - 100.0%
+  completed   Boolean  @default(false)
+  lastStudied DateTime @default(now()) @map("last_studied")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  student  Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  material LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, materialId])
+  @@index([studentId])
+  @@map("learning_progress")
+}
