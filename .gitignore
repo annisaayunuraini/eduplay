@@ -46,3 +46,4 @@ coverage/
 .parcel-cache/
 .turbo/
 .eslintcache
+*.tsbuildinfo
