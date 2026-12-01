@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Gamepad2, GraduationCap, LayoutDashboard, LogIn } from 'lucide-react';
+import { getAssetUrl } from '@/utils/asset.util';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
+  const logoUrl = getAssetUrl('branding/logo/eduplay-logo.svg');
 
   const isCurrent = (path: string) => location.pathname === path;
 
@@ -11,9 +13,13 @@ export const Navbar: React.FC = () => {
     <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <div className="bg-indigo-600 text-white p-2 rounded-xl">
-            <GraduationCap className="w-6 h-6" />
-          </div>
+          {logoUrl ? (
+            <img src={logoUrl} alt="EduPlay Logo" className="w-10 h-10 rounded-xl object-contain" />
+          ) : (
+            <div className="bg-indigo-600 text-white p-2 rounded-xl">
+              <GraduationCap className="w-6 h-6" />
+            </div>
+          )}
           <div>
             <span className="text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
               EduPlay

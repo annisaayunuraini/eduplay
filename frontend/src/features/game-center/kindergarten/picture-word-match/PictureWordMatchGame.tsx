@@ -3,18 +3,20 @@ import { Instructions } from '../../shared/Instructions';
 import { GameFeedback } from '../../shared/GameFeedback';
 import { ProgressIndicator } from '../../shared/ProgressIndicator';
 import { TurnCallBanner } from '../../session-manager/TurnCallBanner';
-import { getAssetUrl } from '../../../../utils/asset.util';
+import { getGameAssetUrl } from '@/utils/asset.util';
 
 export const PictureWordMatchGame: React.FC = () => {
   const currentItem = {
     word: 'CAT',
     translation: 'Kucing',
-    assetKey: 'kindergarten/picture-word-match/objects/cat.webp',
+    subPath: 'animals/cat.svg',
   };
 
+  const imageUrl = getGameAssetUrl('kindergarten', 'picture-word-match', currentItem.subPath);
   const options = ['DOG', 'CAT', 'FISH'];
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<'success' | 'retry' | null>(null);
+  const [imageError, setImageError] = useState(false);
 
   const handleSelect = (word: string) => {
     setSelectedWord(word);
@@ -45,19 +47,18 @@ export const PictureWordMatchGame: React.FC = () => {
         <ProgressIndicator currentLevel={1} totalLevels={5} starsEarned={1} />
       </div>
 
-      {/* Picture Display with CDN helper */}
+      {/* Picture Display via Local Asset Management */}
       <div className="w-56 h-56 md:w-64 md:h-64 bg-white rounded-3xl border-4 border-amber-400 p-4 flex flex-col items-center justify-center kid-shadow mb-8">
-        <img
-          src={getAssetUrl(currentItem.assetKey)}
-          alt={currentItem.word}
-          onError={(e) => {
-            // Placeholder SVG fallback when CDN asset is offline
-            (e.target as HTMLElement).style.display = 'none';
-          }}
-          className="w-full h-full object-contain"
-        />
-        {/* Visual Fallback Icon/Text if image not found */}
-        <div className="text-6xl select-none">🐱</div>
+        {imageUrl && !imageError ? (
+          <img
+            src={imageUrl}
+            alt={currentItem.word}
+            onError={() => setImageError(true)}
+            className="w-36 h-36 md:w-44 md:h-44 object-contain"
+          />
+        ) : (
+          <div className="text-6xl select-none">🐱</div>
+        )}
         <span className="text-slate-500 font-bold text-sm mt-2">({currentItem.translation})</span>
       </div>
 

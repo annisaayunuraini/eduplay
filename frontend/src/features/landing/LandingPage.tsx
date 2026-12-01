@@ -2,12 +2,18 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Gamepad2, Sparkles, BookOpen, Users, CheckCircle, ArrowRight } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { getBackgroundAssetUrl } from '@/utils/asset.util';
 
 export const LandingPage: React.FC = () => {
+  const heroPatternUrl = getBackgroundAssetUrl('landing', 'hero-pattern.svg');
+
   return (
     <div className="w-full">
       {/* Hero Section */}
-      <section className="bg-gradient-to-b from-indigo-50 via-white to-slate-50 py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-100">
+      <section
+        className="bg-gradient-to-b from-indigo-50 via-white to-slate-50 py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-100"
+        style={heroPatternUrl ? { backgroundImage: `url(${heroPatternUrl})` } : undefined}
+      >
         <div className="max-w-5xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-100 text-indigo-800 text-xs md:text-sm font-bold mb-6">
             <Sparkles className="w-4 h-4 text-indigo-600" />
