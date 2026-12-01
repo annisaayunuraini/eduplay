@@ -57,6 +57,14 @@ export class GameCenterService {
         description: 'Menebalkan huruf Latin A-Z dan angka 1-10 dengan touchscreen.',
         supportedModes: ['INDIVIDUAL', 'COOPERATIVE'],
       },
+      {
+        slug: 'number-rush',
+        title: 'Number Rush',
+        category: 'Matematika',
+        stage: 'TK',
+        description: 'Menemukan dan menyentuh angka target dengan cepat sebelum waktu habis.',
+        supportedModes: ['INDIVIDUAL', 'COOPERATIVE', 'TEAM_BATTLE'],
+      },
     ];
   }
 }

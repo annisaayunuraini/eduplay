@@ -5,6 +5,7 @@ import { PictureWordMatchGame } from './kindergarten/picture-word-match/PictureW
 import { GuidedWritingGame } from './kindergarten/guided-writing/GuidedWritingGame';
 import { SortItGame } from './kindergarten/sort-it/SortItGame';
 import { TraceItGame } from './kindergarten/trace-it/TraceItGame';
+import { NumberRushGame } from './kindergarten/number-rush/NumberRushGame';
 
 export interface RegisteredGame {
   definition: GameDefinition;
@@ -66,6 +67,17 @@ export const GAME_REGISTRY: Record<string, RegisteredGame> = {
       supportedModes: ['INDIVIDUAL', 'COOPERATIVE'],
     },
     component: TraceItGame,
+  },
+  'number-rush': {
+    definition: {
+      slug: 'number-rush',
+      title: 'Number Rush',
+      category: 'Matematika',
+      stage: 'TK',
+      description: 'Menemukan dan menyentuh angka target dengan cepat sebelum waktu habis.',
+      supportedModes: ['INDIVIDUAL', 'COOPERATIVE', 'TEAM_BATTLE'],
+    },
+    component: NumberRushGame,
   },
 };
 
